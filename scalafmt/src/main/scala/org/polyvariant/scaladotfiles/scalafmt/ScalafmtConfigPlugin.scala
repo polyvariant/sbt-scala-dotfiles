@@ -56,11 +56,12 @@ object ScalafmtConfigPlugin extends AutoPlugin {
         "Defaults to a \"generated, do not edit\" banner; set to \"\" to omit."
     )
 
-    /** The default "generated, do not edit" banner, but naming `generatedBy` as the plugin that
+    /** The default "generated, do not edit" banner, but naming `pluginName` as the plugin that
       * produced the file. E.g.
-      * `scalafmtConfiguredHeader := scalafmtConfiguredBanner("sbt-my-company")`.
+      * `scalafmtConfiguredHeader := scalafmtConfiguredDefaultHeaderFor("sbt-my-company")`.
       */
-    def scalafmtConfiguredBanner(generatedBy: String): String = ScalafmtConfig.banner(generatedBy)
+    def scalafmtConfiguredDefaultHeaderFor(pluginName: String): String = ScalafmtConfig
+      .defaultHeaderFor(pluginName)
 
     val scalafmtConfiguredFile = settingKey[File](
       "Path of the generated .scalafmt.conf (checked in)"

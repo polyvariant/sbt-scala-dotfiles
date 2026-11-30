@@ -161,8 +161,8 @@ class ScalafixConfigTests extends munit.FunSuite {
     )
   }
 
-  test("banner names the given plugin, keeping the rest of the default banner") {
-    val custom = ScalafixConfig.banner("sbt-my-company")
+  test("defaultHeaderFor names the given plugin, keeping the rest of the default banner") {
+    val custom = ScalafixConfig.defaultHeaderFor("sbt-my-company")
     assertEquals(
       custom,
       ScalafixConfig.defaultHeader.replace("sbt-scala-dotfiles-scalafix", "sbt-my-company"),

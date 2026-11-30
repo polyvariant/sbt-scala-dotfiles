@@ -157,7 +157,7 @@ lazy val customOrigin = project
   .settings(
     scalaVersion := "2.13.18",
     Compile / scalafixConfiguredRules := Seq("DisableSyntax"),
-    scalafixConfiguredHeader := scalafixConfiguredBanner("sbt-my-company"),
+    scalafixConfiguredHeader := scalafixConfiguredDefaultHeaderFor("sbt-my-company"),
     Compile / scalafixConfiguredFile := baseDirectory.value / ".scalafix.conf",
   )
 

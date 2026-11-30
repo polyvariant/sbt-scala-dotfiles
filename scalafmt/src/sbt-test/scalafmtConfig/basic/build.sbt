@@ -95,7 +95,7 @@ lazy val customOrigin = project
   .enablePlugins(ScalafmtConfigPlugin)
   .settings(
     scalaVersion := "2.13.18",
-    scalafmtConfiguredHeader := scalafmtConfiguredBanner("sbt-my-company"),
+    scalafmtConfiguredHeader := scalafmtConfiguredDefaultHeaderFor("sbt-my-company"),
     scalafmtConfiguredFile := baseDirectory.value / ".scalafmt.conf",
   )
 

@@ -55,11 +55,12 @@ object ScalafixConfigPlugin extends AutoPlugin {
         "for every configuration, or per configuration (e.g. `Test / scalafixConfiguredHeader`)."
     )
 
-    /** The default "generated, do not edit" banner, but naming `generatedBy` as the plugin that
+    /** The default "generated, do not edit" banner, but naming `pluginName` as the plugin that
       * produced the file. E.g.
-      * `scalafixConfiguredHeader := scalafixConfiguredBanner("sbt-my-company")`.
+      * `scalafixConfiguredHeader := scalafixConfiguredDefaultHeaderFor("sbt-my-company")`.
       */
-    def scalafixConfiguredBanner(generatedBy: String): String = ScalafixConfig.banner(generatedBy)
+    def scalafixConfiguredDefaultHeaderFor(pluginName: String): String = ScalafixConfig
+      .defaultHeaderFor(pluginName)
 
     val scalafixConfiguredFile = settingKey[File](
       "Path of the generated .scalafix.conf for this configuration (checked in)"
