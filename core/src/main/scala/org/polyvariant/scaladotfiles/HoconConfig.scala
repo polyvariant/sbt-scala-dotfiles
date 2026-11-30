@@ -46,6 +46,22 @@ object HoconConfig {
        |# and re-run $regenTask.
        |""".stripMargin
 
+  /** Prepend `header` to a rendered body, separated by a blank line. A trailing newline is added to
+    * the header if it lacks one. An empty header means no header at all: the body is returned
+    * as-is.
+    */
+  def withHeader(header: String, body: String): String =
+    if (header.isEmpty)
+      body
+    else {
+      val normalized =
+        if (header.endsWith("\n"))
+          header
+        else
+          header + "\n"
+      normalized + "\n" + body
+    }
+
   private val renderOptions: ConfigRenderOptions =
     ConfigRenderOptions
       .defaults()

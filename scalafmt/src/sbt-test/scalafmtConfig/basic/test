@@ -8,6 +8,15 @@
 # banner header present; version and configured settings rendered
 > checkContents
 
+# a custom header replaces the default banner
+> customHeader/scalafmtConfiguredGenerate
+> checkCustomHeader
+> customHeader/scalafmtConfiguredCheck
+
+# the banner helper keeps the default banner but names another plugin
+> customOrigin/scalafmtConfiguredGenerate
+> checkCustomOrigin
+
 # sbt-scalafmt's scalafmtConfig is wired to the generated file
 > checkScalafmtWired
 

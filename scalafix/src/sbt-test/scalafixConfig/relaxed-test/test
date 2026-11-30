@@ -7,6 +7,15 @@
 # banner header present; Compile has OrganizeImports, Test is relaxed
 > checkContents
 
+# custom header: unscoped value for Compile, "" override for Test
+> customHeader/scalafixConfiguredGenerateAll
+> checkCustomHeader
+> customHeader/scalafixConfiguredCheckAll
+
+# the banner helper keeps the default banner but names another plugin
+> customOrigin/Compile/scalafixConfiguredGenerate
+> checkCustomOrigin
+
 # sbt-scalafix's scalafixConfig is wired per configuration
 > checkScalafixWired
 

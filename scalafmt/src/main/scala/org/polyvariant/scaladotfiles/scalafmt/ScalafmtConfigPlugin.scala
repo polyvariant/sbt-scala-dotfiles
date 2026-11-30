@@ -51,6 +51,17 @@ object ScalafmtConfigPlugin extends AutoPlugin {
         "Seq[Any] (lists) or nested Map[String, Any] (objects)."
     )
 
+    val scalafmtConfiguredHeader = settingKey[String](
+      "Header prepended to the generated .scalafmt.conf, verbatim (write HOCON `#` comments). " +
+        "Defaults to a \"generated, do not edit\" banner; set to \"\" to omit."
+    )
+
+    /** The default "generated, do not edit" banner, but naming `generatedBy` as the plugin that
+      * produced the file. E.g.
+      * `scalafmtConfiguredHeader := scalafmtConfiguredBanner("sbt-my-company")`.
+      */
+    def scalafmtConfiguredBanner(generatedBy: String): String = ScalafmtConfig.banner(generatedBy)
+
     val scalafmtConfiguredFile = settingKey[File](
       "Path of the generated .scalafmt.conf (checked in)"
     )
@@ -76,6 +87,7 @@ object ScalafmtConfigPlugin extends AutoPlugin {
     Seq(
       scalafmtConfiguredVersion := defaultScalafmtVersion,
       scalafmtConfiguredSettings := Map.empty,
+      scalafmtConfiguredHeader := ScalafmtConfig.defaultHeader,
       scalafmtConfiguredFile := (LocalRootProject / baseDirectory).value / ".scalafmt.conf",
       scalafmtConfiguredGenerate := {
         val file = scalafmtConfiguredFile.value
@@ -83,7 +95,8 @@ object ScalafmtConfigPlugin extends AutoPlugin {
           ScalafmtConfig(
             version = scalafmtConfiguredVersion.value,
             settings = scalafmtConfiguredSettings.value,
-          )
+          ),
+          scalafmtConfiguredHeader.value,
         )
         FileManager.generate(Map(file -> contents), IO.write(_, _))
         streams.value.log.info(s"[scalafmtConfiguredGenerate] wrote $file")
@@ -96,7 +109,8 @@ object ScalafmtConfigPlugin extends AutoPlugin {
           ScalafmtConfig(
             version = scalafmtConfiguredVersion.value,
             settings = scalafmtConfiguredSettings.value,
-          )
+          ),
+          scalafmtConfiguredHeader.value,
         )
         if (FileManager.check(Map(file -> expected), IO.read(_), _.isFile).nonEmpty)
           sys.error(
