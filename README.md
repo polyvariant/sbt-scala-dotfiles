@@ -64,8 +64,8 @@ addSbtPlugin("ch.epfl.scala" % "sbt-scalafix" % "0.14.6")
 addSbtPlugin("org.polyvariant" % "sbt-scala-dotfiles-scalafix" % version)
 ```
 
-This plugin builds only for **sbt 1.x / Scala 2.12**, because `sbt-scalafix` does not publish
-an sbt 2.0 artifact.
+Every plugin is published for both **sbt 1.x** (1.9.9+) and **sbt 2.x** (2.1.0+);
+`addSbtPlugin` picks the right artifact for your sbt version.
 
 ### Usage
 
@@ -352,7 +352,8 @@ lazy val myProject = project
 
 ## Limitations
 
-- sbt 1.x / Scala 2.12 only (follows `sbt-scalafix` / `sbt-scalafmt`).
+- sbt 2.x support starts at sbt 2.1.0 (the sbt 2 artifacts are built with Scala 3.9, which sbt
+  2.0.x can't load).
 - Custom-rule resolution is unchanged — declare custom rules with `sbt-scalafix`'s
   `scalafixDependencies` as usual.
 - `rules`/`version` are always rendered first; the settings blocks that follow are emitted in

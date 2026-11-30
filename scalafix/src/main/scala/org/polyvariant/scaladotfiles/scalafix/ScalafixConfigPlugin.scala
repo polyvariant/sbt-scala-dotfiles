@@ -66,18 +66,26 @@ object ScalafixConfigPlugin extends AutoPlugin {
       "Path of the generated .scalafix.conf for this configuration (checked in)"
     )
 
+    // @transient: side-effecting (reads/writes files on disk), so sbt 2 must not cache it.
+    @transient
     val scalafixConfiguredGenerate = taskKey[File](
       "Generate the .scalafix.conf for this configuration from the scalafixConfigured* keys"
     )
 
+    // @transient: side-effecting (reads/writes files on disk), so sbt 2 must not cache it.
+    @transient
     val scalafixConfiguredCheck = taskKey[Unit](
       "Fail if the generated .scalafix.conf is out of date with the scalafixConfigured* keys"
     )
 
+    // @transient: side-effecting (reads/writes files on disk), so sbt 2 must not cache it.
+    @transient
     val scalafixConfiguredGenerateAll = taskKey[Unit](
       "Generate .scalafix.conf for all configurations (Compile + Test)"
     )
 
+    // @transient: side-effecting (reads/writes files on disk), so sbt 2 must not cache it.
+    @transient
     val scalafixConfiguredCheckAll = taskKey[Unit](
       "Check .scalafix.conf for all configurations (Compile + Test)"
     )

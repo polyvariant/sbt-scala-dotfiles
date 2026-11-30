@@ -13,15 +13,13 @@ ThisBuild / githubWorkflowPublishTargetBranches := Seq(
 ThisBuild / githubWorkflowJavaVersions := Seq(JavaSpec.temurin("17"))
 
 val scala212 = "2.12.21"
+val scala3 = "3.9.0"
 
-// The whole build targets sbt 1.x / Scala 2.12 only. This is an sbt plugin and sbt-scalafix
-// (which it builds on) ships no Scala 3 / sbt 2.0 artifact, so the plugin can only be 2.12.
-// `core` stays on the same single axis too: if it were also cross-built to Scala 3, the
-// 2.12-only plugin's `dependsOn(core)` would resolve `core` as a *published* artifact (the two
-// live on different cross axes) and fail on a clean checkout. Nothing consumes a Scala 3
-// `core` anyway — only the plugin uses it.
+// Every module is cross-built for sbt 1.x (Scala 2.12) and sbt 2.x (Scala 3). `core` shares the
+// same axes as the plugins, so the plugins' `dependsOn(core)` always resolves to the in-build
+// `core` for the Scala version being built.
 ThisBuild / scalaVersion := scala212
-ThisBuild / crossScalaVersions := Seq(scala212)
+ThisBuild / crossScalaVersions := Seq(scala212, scala3)
 ThisBuild / tlJdkRelease := None
 ThisBuild / tlFatalWarnings := false
 
@@ -36,6 +34,21 @@ ThisBuild / githubWorkflowBuildPostamble += WorkflowStep.Sbt(
     "scalafmtPlugin/scripted",
   ),
   name = Some("Scripted tests"),
+)
+
+// sbt version each plugin artifact is compiled (and scripted-tested) against, per Scala version:
+// the lowest sbt 1.x we support, and the first sbt 2.x on Scala 3.9.
+lazy val pluginSettings = Seq(
+  pluginCrossBuild / sbtVersion := {
+    scalaBinaryVersion.value match {
+      case "2.12" => "1.9.9"
+      case _      => "2.1.0"
+    }
+  },
+  scriptedLaunchOpts :=
+    scriptedLaunchOpts.value ++
+      Seq("-Xmx1024M", "-Dplugin.version=" + version.value),
+  scriptedBufferLog := false,
 )
 
 lazy val core = project
@@ -57,11 +70,7 @@ lazy val filesPlugin = project
     libraryDependencies ++= Seq(
       "org.scalameta" %% "munit" % "1.3.6" % Test
     ),
-    pluginCrossBuild / sbtVersion := "1.9.9",
-    scriptedLaunchOpts :=
-      scriptedLaunchOpts.value ++
-        Seq("-Xmx1024M", "-Dplugin.version=" + version.value),
-    scriptedBufferLog := false,
+    pluginSettings,
     mimaPreviousArtifacts := Set.empty,
   )
   .enablePlugins(SbtPlugin)
@@ -75,11 +84,7 @@ lazy val hoconPlugin = project
     libraryDependencies ++= Seq(
       "org.scalameta" %% "munit" % "1.3.6" % Test
     ),
-    pluginCrossBuild / sbtVersion := "1.9.9",
-    scriptedLaunchOpts :=
-      scriptedLaunchOpts.value ++
-        Seq("-Xmx1024M", "-Dplugin.version=" + version.value),
-    scriptedBufferLog := false,
+    pluginSettings,
     mimaPreviousArtifacts := Set.empty,
   )
   .enablePlugins(SbtPlugin)
@@ -94,11 +99,7 @@ lazy val scalafixPlugin = project
       "org.scalameta" %% "munit" % "1.3.6" % Test
     ),
     addSbtPlugin("ch.epfl.scala" % "sbt-scalafix" % "0.14.10"),
-    pluginCrossBuild / sbtVersion := "1.9.9",
-    scriptedLaunchOpts :=
-      scriptedLaunchOpts.value ++
-        Seq("-Xmx1024M", "-Dplugin.version=" + version.value),
-    scriptedBufferLog := false,
+    pluginSettings,
     mimaPreviousArtifacts := Set.empty,
   )
   .enablePlugins(SbtPlugin)
@@ -112,11 +113,7 @@ lazy val scalafmtPlugin = project
       "org.scalameta" %% "munit" % "1.3.6" % Test
     ),
     addSbtPlugin("org.scalameta" % "sbt-scalafmt" % "2.6.2"),
-    pluginCrossBuild / sbtVersion := "1.9.9",
-    scriptedLaunchOpts :=
-      scriptedLaunchOpts.value ++
-        Seq("-Xmx1024M", "-Dplugin.version=" + version.value),
-    scriptedBufferLog := false,
+    pluginSettings,
     mimaPreviousArtifacts := Set.empty,
   )
   .enablePlugins(SbtPlugin)
