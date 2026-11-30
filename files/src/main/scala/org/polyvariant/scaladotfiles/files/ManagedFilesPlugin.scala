@@ -40,6 +40,8 @@ object ManagedFilesPlugin extends AutoPlugin {
       "Files to maintain, as target path -> exact content (written verbatim, no banner)"
     )
 
+    // @transient: side-effecting (reads/writes files on disk), so sbt 2 must not cache it.
+    @transient
     val managedFilesGenerate = taskKey[Seq[File]](
       "Write every managed file verbatim"
     )
@@ -47,6 +49,8 @@ object ManagedFilesPlugin extends AutoPlugin {
     // A single project-scoped map already covers all of a project's files, so there's no
     // `*All` task here — the `*All` pair only exists in the scalafix plugin because it splits
     // a project's config across Compile/Test.
+    // @transient: side-effecting (reads/writes files on disk), so sbt 2 must not cache it.
+    @transient
     val managedFilesCheck = taskKey[Unit](
       "Fail if any managed file is out of date (a missing file counts as out of date)"
     )

@@ -67,10 +67,14 @@ object ScalafmtConfigPlugin extends AutoPlugin {
       "Path of the generated .scalafmt.conf (checked in)"
     )
 
+    // @transient: side-effecting (reads/writes files on disk), so sbt 2 must not cache it.
+    @transient
     val scalafmtConfiguredGenerate = taskKey[File](
       "Generate the .scalafmt.conf from the scalafmtConfigured* keys"
     )
 
+    // @transient: side-effecting (reads/writes files on disk), so sbt 2 must not cache it.
+    @transient
     val scalafmtConfiguredCheck = taskKey[Unit](
       "Fail if the generated .scalafmt.conf is out of date with the scalafmtConfigured* keys"
     )
