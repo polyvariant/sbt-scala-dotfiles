@@ -49,6 +49,19 @@ object ScalafixConfigPlugin extends AutoPlugin {
         "numbers, null, Seq[Any] (lists) or nested Map[String, Any] (objects)."
     )
 
+    val scalafixConfiguredHeader = settingKey[String](
+      "Header prepended to the generated .scalafix.conf, verbatim (write HOCON `#` comments). " +
+        "Defaults to a \"generated, do not edit\" banner; set to \"\" to omit. Set it unscoped " +
+        "for every configuration, or per configuration (e.g. `Test / scalafixConfiguredHeader`)."
+    )
+
+    /** The default "generated, do not edit" banner, but naming `pluginName` as the plugin that
+      * produced the file. E.g.
+      * `scalafixConfiguredHeader := scalafixConfiguredDefaultHeaderFor("sbt-my-company")`.
+      */
+    def scalafixConfiguredDefaultHeaderFor(pluginName: String): String = ScalafixConfig
+      .defaultHeaderFor(pluginName)
+
     val scalafixConfiguredFile = settingKey[File](
       "Path of the generated .scalafix.conf for this configuration (checked in)"
     )
@@ -94,7 +107,8 @@ object ScalafixConfigPlugin extends AutoPlugin {
             ScalafixConfig(
               rules = scalafixConfiguredRules.value,
               settings = scalafixConfiguredSettings.value,
-            )
+            ),
+            scalafixConfiguredHeader.value,
           )
           FileManager.generate(Map(file -> contents), IO.write(_, _))
           streams.value.log.info(s"[scalafixConfiguredGenerate] (${config.name}) wrote $file")
@@ -107,7 +121,8 @@ object ScalafixConfigPlugin extends AutoPlugin {
             ScalafixConfig(
               rules = scalafixConfiguredRules.value,
               settings = scalafixConfiguredSettings.value,
-            )
+            ),
+            scalafixConfiguredHeader.value,
           )
           if (FileManager.check(Map(file -> expected), IO.read(_), _.isFile).nonEmpty)
             sys.error(
@@ -131,6 +146,8 @@ object ScalafixConfigPlugin extends AutoPlugin {
     configScopedSettings(Compile) ++
       configScopedSettings(Test) ++
       Seq(
+        // Unscoped, so both configurations delegate to it unless overridden per configuration.
+        scalafixConfiguredHeader := ScalafixConfig.defaultHeader,
         scalafixConfiguredGenerateAll := Def
           .sequential(
             Compile / scalafixConfiguredGenerate,
