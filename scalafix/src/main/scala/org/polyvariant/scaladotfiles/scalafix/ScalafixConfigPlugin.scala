@@ -97,8 +97,6 @@ object ScalafixConfigPlugin extends AutoPlugin {
   private def configScopedSettings(config: Configuration): Seq[Setting[?]] =
     inConfig(config)(
       Seq(
-        scalafixConfiguredRules := Seq.empty,
-        scalafixConfiguredSettings := Map.empty,
         scalafixConfiguredFile := {
           // `.scalafix.conf` for Compile so editors/CLI find it by default; a sibling file
           // for every other configuration.
@@ -151,7 +149,13 @@ object ScalafixConfigPlugin extends AutoPlugin {
     )
 
   override def projectSettings: Seq[Setting[?]] =
-    configScopedSettings(Compile) ++
+    Seq(
+      // Empty defaults must be global fallbacks. Build-level or project-level
+      // settings should be able to provide the actual shared rule set.
+      Global / scalafixConfiguredRules := Seq.empty,
+      Global / scalafixConfiguredSettings := Map.empty,
+    ) ++
+      configScopedSettings(Compile) ++
       configScopedSettings(Test) ++
       Seq(
         // Unscoped, so both configurations delegate to it unless overridden per configuration.
