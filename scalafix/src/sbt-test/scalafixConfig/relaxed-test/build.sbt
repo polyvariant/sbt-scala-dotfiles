@@ -29,7 +29,14 @@ lazy val root = project
 lazy val noRules = project
   .in(file("no-rules"))
   .enablePlugins(ScalafixConfigPlugin)
-  .settings(scalaVersion := "2.13.18")
+  .settings(
+    scalaVersion := "2.13.18",
+    // Explicitly opt this project out of the build-wide rule set.
+    Compile / scalafixConfiguredRules := Seq.empty,
+    Test / scalafixConfiguredRules := Seq.empty,
+    Compile / scalafixConfiguredSettings := Map.empty,
+    Test / scalafixConfiguredSettings := Map.empty,
+  )
 
 // A project with a custom header: set once unscoped (both configurations inherit it), then
 // overridden to "" (no header) for Test only.
