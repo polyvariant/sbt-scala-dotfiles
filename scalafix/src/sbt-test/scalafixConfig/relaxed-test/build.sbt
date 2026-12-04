@@ -7,8 +7,8 @@ lazy val root = project
   .settings(
     scalaVersion := "2.13.18",
     // Compile: a strict rule set with a configured rule block.
-    Compile / scalafixConfiguredRules := Seq("DisableSyntax", "OrganizeImports"),
-    Compile / scalafixConfiguredSettings := Map(
+    ThisBuild / Compile / scalafixConfiguredRules := Seq("DisableSyntax", "OrganizeImports"),
+    ThisBuild / Compile / scalafixConfiguredSettings := Map(
       "DisableSyntax" -> Map("noFinalize" -> true),
       "OrganizeImports" -> Map(
         "targetDialect" -> "Scala3",
@@ -18,9 +18,9 @@ lazy val root = project
     // Test: derived from Compile — drop OrganizeImports, but keep the rest (including
     // DisableSyntax's settings block). This is the idiomatic "Test = Compile minus a rule"
     // pattern, since the keys are plain settings.
-    Test / scalafixConfiguredRules :=
+    ThisBuild / Test / scalafixConfiguredRules :=
       (Compile / scalafixConfiguredRules).value.filterNot(_ == "OrganizeImports"),
-    Test / scalafixConfiguredSettings :=
+    ThisBuild / Test / scalafixConfiguredSettings :=
       (Compile / scalafixConfiguredSettings).value - "OrganizeImports",
   )
 
