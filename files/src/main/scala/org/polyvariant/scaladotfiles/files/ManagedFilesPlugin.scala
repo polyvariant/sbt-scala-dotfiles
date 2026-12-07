@@ -27,11 +27,11 @@ import Keys.*
   * Content is written verbatim: no banner, no transformation. If you want a "do not edit by hand"
   * header, include it in the string yourself (the tool layers do).
   *
-  * Enable explicitly: `.enablePlugins(ManagedFilesPlugin)`.
+  * Auto-applied to every project. With no files declared, generate writes nothing and check passes.
   */
 object ManagedFilesPlugin extends AutoPlugin {
 
-  override def trigger: PluginTrigger = noTrigger
+  override def trigger: PluginTrigger = allRequirements
   override def requires: Plugins = empty
 
   object autoImport {

@@ -28,12 +28,14 @@ import Keys.*
   * per configuration (`Compile`/`Test`), so e.g. `Test` can run a more relaxed rule set than
   * `Compile`.
   *
-  * Enable explicitly: `.enablePlugins(ScalafixConfigPlugin)`. The generated file is checked in and
-  * wired into sbt-scalafix's `scalafixConfig`, so the IDE and the Scalafix CLI pick it up too.
+  * Auto-applied wherever sbt-scalafix is. The configuration is build-wide: declare the keys at
+  * `ThisBuild` (e.g. `ThisBuild / Compile / scalafixConfiguredRules`), and every project reads the
+  * same generated files at the build root. The generated file is checked in and wired into
+  * sbt-scalafix's `scalafixConfig`, so the IDE and the Scalafix CLI pick it up too.
   */
 object ScalafixConfigPlugin extends AutoPlugin {
 
-  override def trigger: PluginTrigger = noTrigger
+  override def trigger: PluginTrigger = allRequirements
   override def requires: Plugins = ScalafixPlugin && ManagedFilesPlugin
 
   import ScalafixPlugin.autoImport.scalafixConfig
@@ -41,23 +43,26 @@ object ScalafixConfigPlugin extends AutoPlugin {
   object autoImport {
 
     val scalafixConfiguredRules = settingKey[Seq[String]](
-      "Scalafix rules to run, rendered as the `rules = [...]` array in the generated config"
+      "Scalafix rules to run, rendered as the `rules = [...]` array in the generated config. " +
+        "Build-wide: set at `ThisBuild` (project-level values are not read)."
     )
 
     val scalafixConfiguredSettings = settingKey[Map[String, Any]](
       "Per-rule Scalafix settings, rendered as HOCON blocks. Values may be String, Boolean, " +
-        "numbers, null, Seq[Any] (lists) or nested Map[String, Any] (objects)."
+        "numbers, null, Seq[Any] (lists) or nested Map[String, Any] (objects). Build-wide: set " +
+        "at `ThisBuild`."
     )
 
     val scalafixConfiguredHeader = settingKey[String](
       "Header prepended to the generated .scalafix.conf, verbatim (write HOCON `#` comments). " +
-        "Defaults to a \"generated, do not edit\" banner; set to \"\" to omit. Set it unscoped " +
-        "for every configuration, or per configuration (e.g. `Test / scalafixConfiguredHeader`)."
+        "Defaults to a \"generated, do not edit\" banner; set to \"\" to omit. Set it at " +
+        "`ThisBuild` for every configuration, or per configuration (e.g. " +
+        "`ThisBuild / Test / scalafixConfiguredHeader`)."
     )
 
     /** The default "generated, do not edit" banner, but naming `pluginName` as the plugin that
       * produced the file. E.g.
-      * `scalafixConfiguredHeader := scalafixConfiguredDefaultHeaderFor("sbt-my-company")`.
+      * `ThisBuild / scalafixConfiguredHeader := scalafixConfiguredDefaultHeaderFor("sbt-my-company")`.
       */
     def scalafixConfiguredDefaultHeaderFor(pluginName: String): String = ScalafixConfig
       .defaultHeaderFor(pluginName)
@@ -94,11 +99,11 @@ object ScalafixConfigPlugin extends AutoPlugin {
 
   import autoImport.*
 
-  private def configScopedSettings(config: Configuration): Seq[Setting[?]] =
+  // Everything except the `scalafixConfig` wiring lives at build level: there is one config file
+  // per configuration for the whole build, so one set of keys and tasks produces it.
+  private def configScopedBuildSettings(config: Configuration): Seq[Setting[?]] =
     inConfig(config)(
       Seq(
-        scalafixConfiguredRules := Seq.empty,
-        scalafixConfiguredSettings := Map.empty,
         scalafixConfiguredFile := {
           // `.scalafix.conf` for Compile so editors/CLI find it by default; a sibling file
           // for every other configuration.
@@ -107,7 +112,7 @@ object ScalafixConfigPlugin extends AutoPlugin {
               ".scalafix.conf"
             else
               s".scalafix.${config.name}.conf"
-          (LocalRootProject / baseDirectory).value / name
+          (ThisBuild / baseDirectory).value / name
         },
         scalafixConfiguredGenerate := {
           val file = scalafixConfiguredFile.value
@@ -140,22 +145,37 @@ object ScalafixConfigPlugin extends AutoPlugin {
           else
             log.info(s"[scalafixConfiguredCheck] (${config.name}) $file is up to date")
         },
-        // Auto-wire sbt-scalafix to the generated file when this configuration declares rules.
-        scalafixConfig := {
-          if (scalafixConfiguredRules.value.nonEmpty)
-            Some(scalafixConfiguredFile.value)
-          else
-            scalafixConfig.value
-        },
       )
     )
 
-  override def projectSettings: Seq[Setting[?]] =
-    configScopedSettings(Compile) ++
-      configScopedSettings(Test) ++
+  // Auto-wire sbt-scalafix to the generated file when this configuration declares rules. This is
+  // sbt-scalafix's key, read per project, so every project gets the same build-level value.
+  private def configScopedProjectSettings(config: Configuration): Seq[Setting[?]] =
+    inConfig(config)(
       Seq(
-        // Unscoped, so both configurations delegate to it unless overridden per configuration.
-        scalafixConfiguredHeader := ScalafixConfig.defaultHeader,
+        scalafixConfig := {
+          if ((ThisBuild / config / scalafixConfiguredRules).value.nonEmpty)
+            Some((ThisBuild / config / scalafixConfiguredFile).value)
+          else
+            scalafixConfig.value
+        }
+      )
+    )
+
+  // Global fallbacks, so values set at `ThisBuild` win regardless of plugin ordering. Note that
+  // `Test` delegates to `Compile` before reaching these, so a configuration with no rules of its
+  // own inherits `Compile`'s.
+  override def globalSettings: Seq[Setting[?]] =
+    Seq(
+      scalafixConfiguredRules := Seq.empty,
+      scalafixConfiguredSettings := Map.empty,
+      scalafixConfiguredHeader := ScalafixConfig.defaultHeader,
+    )
+
+  override def buildSettings: Seq[Setting[?]] =
+    configScopedBuildSettings(Compile) ++
+      configScopedBuildSettings(Test) ++
+      Seq(
         scalafixConfiguredGenerateAll := Def
           .sequential(
             Compile / scalafixConfiguredGenerate,
@@ -169,5 +189,8 @@ object ScalafixConfigPlugin extends AutoPlugin {
           )
           .value,
       )
+
+  override def projectSettings: Seq[Setting[?]] =
+    configScopedProjectSettings(Compile) ++ configScopedProjectSettings(Test)
 
 }
