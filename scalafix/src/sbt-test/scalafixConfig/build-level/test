@@ -1,0 +1,16 @@
+# subprojects see the build-level rule set without enabling anything
+> checkBuildLevelRules
+
+# generate from the aggregating root: writes the build-root files, does not fan out
+> scalafixConfiguredGenerateAll
+> checkGeneratedOnce
+
+# every subproject is wired to the shared files
+> checkWired
+
+# the up-to-date check passes
+> scalafixConfiguredCheckAll
+
+# ManagedFilesPlugin is auto-applied too: its tasks exist, and with no files they succeed
+> a/managedFilesGenerate
+> a/managedFilesCheck

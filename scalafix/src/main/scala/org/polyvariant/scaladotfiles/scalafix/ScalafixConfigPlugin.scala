@@ -28,12 +28,15 @@ import Keys.*
   * per configuration (`Compile`/`Test`), so e.g. `Test` can run a more relaxed rule set than
   * `Compile`.
   *
-  * Enable explicitly: `.enablePlugins(ScalafixConfigPlugin)`. The generated file is checked in and
-  * wired into sbt-scalafix's `scalafixConfig`, so the IDE and the Scalafix CLI pick it up too.
+  * Auto-applied wherever sbt-scalafix is. The rule, setting and header defaults are global
+  * fallbacks, so the rule set is normally declared once per build (`ThisBuild / Compile /
+  * scalafixConfiguredRules`), and every project reads the same generated files at the build root.
+  * The generated file is checked in and wired into sbt-scalafix's `scalafixConfig`, so the IDE and
+  * the Scalafix CLI pick it up too.
   */
 object ScalafixConfigPlugin extends AutoPlugin {
 
-  override def trigger: PluginTrigger = noTrigger
+  override def trigger: PluginTrigger = allRequirements
   override def requires: Plugins = ScalafixPlugin && ManagedFilesPlugin
 
   import ScalafixPlugin.autoImport.scalafixConfig
@@ -97,8 +100,6 @@ object ScalafixConfigPlugin extends AutoPlugin {
   private def configScopedSettings(config: Configuration): Seq[Setting[?]] =
     inConfig(config)(
       Seq(
-        scalafixConfiguredRules := Seq.empty,
-        scalafixConfiguredSettings := Map.empty,
         scalafixConfiguredFile := {
           // `.scalafix.conf` for Compile so editors/CLI find it by default; a sibling file
           // for every other configuration.
@@ -140,6 +141,10 @@ object ScalafixConfigPlugin extends AutoPlugin {
           else
             log.info(s"[scalafixConfiguredCheck] (${config.name}) $file is up to date")
         },
+        // Every project shares the build-root file by default, so running these from an
+        // aggregating root must not fan out into every subproject writing the same file.
+        scalafixConfiguredGenerate / aggregate := false,
+        scalafixConfiguredCheck / aggregate := false,
         // Auto-wire sbt-scalafix to the generated file when this configuration declares rules.
         scalafixConfig := {
           if (scalafixConfiguredRules.value.nonEmpty)
@@ -150,12 +155,23 @@ object ScalafixConfigPlugin extends AutoPlugin {
       )
     )
 
+  // Global fallbacks, not project defaults: a project-level default would shadow anything set at
+  // `ThisBuild`, so a build-wide rule set would silently render as empty. As fallbacks, project
+  // and build values both win. Note that `Test` delegates to `Compile` before reaching these, so
+  // a configuration with no rules of its own inherits `Compile`'s.
+  override def globalSettings: Seq[Setting[?]] =
+    Seq(
+      scalafixConfiguredRules := Seq.empty,
+      scalafixConfiguredSettings := Map.empty,
+      scalafixConfiguredHeader := ScalafixConfig.defaultHeader,
+    )
+
   override def projectSettings: Seq[Setting[?]] =
     configScopedSettings(Compile) ++
       configScopedSettings(Test) ++
       Seq(
-        // Unscoped, so both configurations delegate to it unless overridden per configuration.
-        scalafixConfiguredHeader := ScalafixConfig.defaultHeader,
+        scalafixConfiguredGenerateAll / aggregate := false,
+        scalafixConfiguredCheckAll / aggregate := false,
         scalafixConfiguredGenerateAll := Def
           .sequential(
             Compile / scalafixConfiguredGenerate,

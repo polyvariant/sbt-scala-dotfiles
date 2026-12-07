@@ -69,22 +69,23 @@ Every plugin is published for both **sbt 1.x** (1.9.9+) and **sbt 2.x** (2.1.0+)
 
 ### Usage
 
-Enable the plugin explicitly (it is **not** auto-applied) and declare your rules:
+The plugin is auto-applied to every project that has `sbt-scalafix`, so there is nothing to
+enable. Declare your rules once, for the whole build:
 
 ```scala
-lazy val myProject = project
-  .enablePlugins(ScalafixConfigPlugin)
-  .settings(
-    Compile / scalafixConfiguredRules := Seq("DisableSyntax", "OrganizeImports"),
-    Compile / scalafixConfiguredSettings := Map(
-      "DisableSyntax" -> Map("noFinalize" -> true),
-      "OrganizeImports" -> Map(
-        "targetDialect" -> "Scala3",
-        "groups" -> Seq("re:javax?\\.", "scala", "*"),
-      ),
-    ),
-  )
+ThisBuild / Compile / scalafixConfiguredRules := Seq("DisableSyntax", "OrganizeImports")
+ThisBuild / Compile / scalafixConfiguredSettings := Map(
+  "DisableSyntax" -> Map("noFinalize" -> true),
+  "OrganizeImports" -> Map(
+    "targetDialect" -> "Scala3",
+    "groups" -> Seq("re:javax?\\.", "scala", "*"),
+  ),
+)
 ```
+
+Every project reads the same generated files at the build root. Setting the keys on a single
+project (`myProject / Compile / scalafixConfiguredRules`) also works, and wins over the build-level
+value for that project. A project with no rules at any level is left alone.
 
 `scalafixConfiguredGenerate` (or `scalafixConfiguredGenerateAll` for every configuration) turns
 that into a `.scalafix.conf` next to your build:
@@ -127,10 +128,12 @@ block. They are rendered to HOCON by the
 
 ### Relaxing the `Test` config
 
-The `scalafixConfigured*` keys are independent per configuration — `Test` does **not**
-automatically inherit `Compile`. Since they're plain sbt settings, the idiomatic way to say
-"`Test` is `Compile`, minus a rule" is to derive one from the other. The common case —
-disabling a rule in `Test` while keeping everyone else's settings — is one line:
+By default `Test` inherits `Compile`: if you only set `Compile / scalafixConfiguredRules`, the
+generated `.scalafix.test.conf` gets the same rules. (This is ordinary sbt scope delegation:
+`Test` falls back to `Compile` before it reaches the plugin's empty defaults.) Since the keys are
+plain sbt settings, the idiomatic way to say "`Test` is `Compile`, minus a rule" is to derive one
+from the other. The common case — disabling a rule in `Test` while keeping everyone else's
+settings — is one line:
 
 ```scala
 // Test = Compile, but drop OrganizeImports (its settings block comes along for the ride
@@ -148,7 +151,10 @@ This generates a separate `.scalafix.test.conf`, and `Test / scalafix` reads it 
 ### Keys
 
 All `scalafixConfigured*` keys are scoped per configuration (`Compile`, `Test`). The `*All`
-tasks fan out over both.
+tasks fan out over both. The generate and check tasks don't aggregate: every project shares the
+build-root files by default, so running them from the root runs them once, not once per
+subproject. If a project writes its own files (by overriding `scalafixConfiguredFile`), run its
+tasks directly, e.g. `myProject/scalafixConfiguredGenerateAll`.
 
 | Key                              | Scope             | Description                                                                   |
 | -------------------------------- | ----------------- | ----------------------------------------------------------------------------- |
@@ -333,9 +339,10 @@ In `project/plugins.sbt`:
 addSbtPlugin("org.polyvariant" % "sbt-scala-dotfiles-files" % version)
 ```
 
+The plugin is auto-applied to every project; with no files declared it does nothing.
+
 ```scala
 lazy val myProject = project
-  .enablePlugins(ManagedFilesPlugin)
   .settings(
     managedFiles := Map(
       baseDirectory.value / ".gitignore" -> "target/\n.bsp/\n",
