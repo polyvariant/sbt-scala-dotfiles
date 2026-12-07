@@ -5,6 +5,7 @@
 ThisBuild / scalaVersion := "2.13.18"
 ThisBuild / Compile / scalafixConfiguredRules := Seq("DisableSyntax")
 ThisBuild / Compile / scalafixConfiguredSettings := Map("DisableSyntax" -> Map("noFinalize" -> true))
+// The banner helper keeps the default banner but names another plugin.
 ThisBuild / scalafixConfiguredHeader := scalafixConfiguredDefaultHeaderFor("sbt-my-company")
 
 lazy val root = project
@@ -13,23 +14,20 @@ lazy val root = project
 
 lazy val a = project
 
-// Writes its Compile config to its own directory, so we can tell whether a generate run from the
-// aggregating root also ran here.
+// Project-level rules are not read: the configuration is build-wide.
 lazy val b = project
-  .settings(Compile / scalafixConfiguredFile := baseDirectory.value / ".scalafix.conf")
+  .settings(Compile / scalafixConfiguredRules := Seq("ProcedureSyntax"))
 
 // --- assertions, run from the `test` script ---
 
-val checkBuildLevelRules = taskKey[Unit]("Projects see the ThisBuild rule set, Test inherits it")
-checkBuildLevelRules := {
-  val compileRules = (a / Compile / scalafixConfiguredRules).value
-  val testRules = (a / Test / scalafixConfiguredRules).value
-  assert(compileRules == Seq("DisableSyntax"), s"a Compile rules: $compileRules")
-  assert(testRules == Seq("DisableSyntax"), s"a Test rules (inherited from Compile): $testRules")
+val checkTestInherits = taskKey[Unit]("Test inherits the build-level Compile rules")
+checkTestInherits := {
+  val testRules = (ThisBuild / Test / scalafixConfiguredRules).value
+  assert(testRules == Seq("DisableSyntax"), s"Test rules (inherited from Compile): $testRules")
 }
 
-val checkGeneratedOnce = taskKey[Unit]("Generating from the root writes the build-root files only")
-checkGeneratedOnce := {
+val checkGenerated = taskKey[Unit]("Generating writes the build-root files from build-level keys")
+checkGenerated := {
   val base = (ThisBuild / baseDirectory).value
   val main = IO.read(base / ".scalafix.conf")
   val test = IO.read(base / ".scalafix.test.conf")
@@ -40,16 +38,19 @@ checkGeneratedOnce := {
     )
     assert(txt.contains("DisableSyntax"), s"build-level rules missing:\n$txt")
     assert(txt.contains("noFinalize"), s"build-level settings missing:\n$txt")
+    assert(!txt.contains("ProcedureSyntax"), s"project-level rules leaked in:\n$txt")
   }
-  val bFile = (b / Compile / scalafixConfiguredFile).value
-  assert(!bFile.exists(), s"generate from the root aggregated into b and wrote $bFile")
 }
 
-val checkWired = taskKey[Unit]("Subprojects point sbt-scalafix at the build-root files")
+val checkWired = taskKey[Unit]("Every project points sbt-scalafix at the build-root files")
 checkWired := {
   val base = (ThisBuild / baseDirectory).value
-  val main = (a / Compile / scalafixConfig).value
-  val test = (a / Test / scalafixConfig).value
-  assert(main.contains(base / ".scalafix.conf"), s"a / Compile / scalafixConfig: $main")
-  assert(test.contains(base / ".scalafix.test.conf"), s"a / Test / scalafixConfig: $test")
+  Seq(
+    "root" -> ((Compile / scalafixConfig).value, (Test / scalafixConfig).value),
+    "a" -> ((a / Compile / scalafixConfig).value, (a / Test / scalafixConfig).value),
+    "b" -> ((b / Compile / scalafixConfig).value, (b / Test / scalafixConfig).value),
+  ).foreach { case (name, (main, test)) =>
+    assert(main.contains(base / ".scalafix.conf"), s"$name / Compile / scalafixConfig: $main")
+    assert(test.contains(base / ".scalafix.test.conf"), s"$name / Test / scalafixConfig: $test")
+  }
 }

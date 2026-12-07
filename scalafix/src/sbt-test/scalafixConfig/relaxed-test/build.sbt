@@ -1,51 +1,28 @@
 // `scalafixConfigured*` (from ScalafixConfigPlugin) and `scalafixConfig` (from sbt-scalafix)
-// are auto-imported by enabling the plugins below — no explicit imports needed.
+// are auto-imported: both plugins are auto-applied, no `.enablePlugins` needed.
 
-lazy val root = project
-  .in(file("."))
-  .enablePlugins(ScalafixConfigPlugin)
-  .settings(
-    scalaVersion := "2.13.18",
-    // Compile: a strict rule set with a configured rule block.
-    Compile / scalafixConfiguredRules := Seq("DisableSyntax", "OrganizeImports"),
-    Compile / scalafixConfiguredSettings := Map(
-      "DisableSyntax" -> Map("noFinalize" -> true),
-      "OrganizeImports" -> Map(
-        "targetDialect" -> "Scala3",
-        "groups" -> Seq("re:javax?\\.", "scala", "*"),
-      ),
-    ),
-    // Test: derived from Compile — drop OrganizeImports, but keep the rest (including
-    // DisableSyntax's settings block). This is the idiomatic "Test = Compile minus a rule"
-    // pattern, since the keys are plain settings.
-    Test / scalafixConfiguredRules :=
-      (Compile / scalafixConfiguredRules).value.filterNot(_ == "OrganizeImports"),
-    Test / scalafixConfiguredSettings :=
-      (Compile / scalafixConfiguredSettings).value - "OrganizeImports",
-  )
+// The configuration is build-wide, so the keys are set at ThisBuild.
+ThisBuild / scalaVersion := "2.13.18"
 
-// A project that enables the plugin but declares NO rules. Its scalafixConfig must be left
-// untouched (the plugin only wires it when a configuration declares rules).
-lazy val noRules = project
-  .in(file("no-rules"))
-  .enablePlugins(ScalafixConfigPlugin)
-  .settings(scalaVersion := "2.13.18")
+// Compile: a strict rule set with a configured rule block.
+ThisBuild / Compile / scalafixConfiguredRules := Seq("DisableSyntax", "OrganizeImports")
+ThisBuild / Compile / scalafixConfiguredSettings := Map(
+  "DisableSyntax" -> Map("noFinalize" -> true),
+  "OrganizeImports" -> Map(
+    "targetDialect" -> "Scala3",
+    "groups" -> Seq("re:javax?\\.", "scala", "*"),
+  ),
+)
 
-// A project with a custom header: set once unscoped (both configurations inherit it), then
-// overridden to "" (no header) for Test only.
-lazy val customHeader = project
-  .in(file("custom-header"))
-  .enablePlugins(ScalafixConfigPlugin)
-  .settings(
-    scalaVersion := "2.13.18",
-    Compile / scalafixConfiguredRules := Seq("DisableSyntax"),
-    Test / scalafixConfiguredRules := Seq("DisableSyntax"),
-    scalafixConfiguredHeader := "# Managed by the platform team.",
-    Test / scalafixConfiguredHeader := "",
-    // own files so they don't clobber the root project's (both default to the build's base dir)
-    Compile / scalafixConfiguredFile := baseDirectory.value / ".scalafix.conf",
-    Test / scalafixConfiguredFile := baseDirectory.value / ".scalafix.test.conf",
-  )
+// Test: derived from Compile — drop OrganizeImports, but keep the rest (including
+// DisableSyntax's settings block). This is the idiomatic "Test = Compile minus a rule"
+// pattern, since the keys are plain settings.
+ThisBuild / Test / scalafixConfiguredRules :=
+  (ThisBuild / Compile / scalafixConfiguredRules).value.filterNot(_ == "OrganizeImports")
+ThisBuild / Test / scalafixConfiguredSettings :=
+  (ThisBuild / Compile / scalafixConfiguredSettings).value - "OrganizeImports"
+
+lazy val root = project.in(file("."))
 
 // --- assertions, run from the `test` script ---
 
@@ -111,15 +88,6 @@ checkScalafixWired := {
   )
 }
 
-val checkNoRulesNotWired =
-  taskKey[Unit]("A config with no rules leaves scalafixConfig untouched (default None)")
-checkNoRulesNotWired := {
-  val main = (noRules / Compile / scalafixConfig).value
-  val test = (noRules / Test / scalafixConfig).value
-  assert(main.isEmpty, s"noRules Compile / scalafixConfig should be None, was: $main")
-  assert(test.isEmpty, s"noRules Test / scalafixConfig should be None, was: $test")
-}
-
 val mutateMainConfig = taskKey[Unit](
   "Corrupt the generated Compile config to force a staleness failure"
 )
@@ -136,36 +104,4 @@ val mutateTestConfig = taskKey[Unit](
 mutateTestConfig := {
   val f = (Test / scalafixConfiguredFile).value
   IO.write(f, IO.read(f) + "\n# tampered\n")
-}
-
-val checkCustomHeader =
-  taskKey[Unit]("An unscoped header applies to Compile; a Test override of \"\" omits it")
-checkCustomHeader := {
-  val mainTxt = IO.read((customHeader / Compile / scalafixConfiguredFile).value)
-  val testTxt = IO.read((customHeader / Test / scalafixConfiguredFile).value)
-  assert(
-    mainTxt.startsWith("# Managed by the platform team.\n\nrules"),
-    s"Compile config missing custom header:\n$mainTxt",
-  )
-  assert(testTxt.startsWith("rules"), s"Test config should have no header:\n$testTxt")
-}
-
-// A project that keeps the default banner but names another plugin as its origin.
-lazy val customOrigin = project
-  .in(file("custom-origin"))
-  .enablePlugins(ScalafixConfigPlugin)
-  .settings(
-    scalaVersion := "2.13.18",
-    Compile / scalafixConfiguredRules := Seq("DisableSyntax"),
-    scalafixConfiguredHeader := scalafixConfiguredDefaultHeaderFor("sbt-my-company"),
-    Compile / scalafixConfiguredFile := baseDirectory.value / ".scalafix.conf",
-  )
-
-val checkCustomOrigin = taskKey[Unit]("The banner helper names the given plugin")
-checkCustomOrigin := {
-  val txt = IO.read((customOrigin / Compile / scalafixConfiguredFile).value)
-  assert(
-    txt.startsWith("# This file was automatically generated by the sbt-my-company plugin."),
-    s"banner doesn't name the custom origin:\n$txt",
-  )
 }

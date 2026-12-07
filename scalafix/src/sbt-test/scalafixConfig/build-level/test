@@ -1,11 +1,14 @@
-# subprojects see the build-level rule set without enabling anything
-> checkBuildLevelRules
+# Test inherits Compile's build-level rules
+> checkTestInherits
 
-# generate from the aggregating root: writes the build-root files, does not fan out
+# generate from the aggregating root: a build-level task, so it runs once and writes the root files
 > scalafixConfiguredGenerateAll
-> checkGeneratedOnce
+> checkGenerated
 
-# every subproject is wired to the shared files
+# the tasks also resolve from a subproject (they're build-level)
+> a/scalafixConfiguredCheckAll
+
+# every project is wired to the shared files
 > checkWired
 
 # the up-to-date check passes
