@@ -56,7 +56,7 @@ lazy val core = project
     name := "scala-dotfiles-core",
     libraryDependencies ++= Seq(
       "com.typesafe" % "config" % "1.4.10",
-      "org.scalameta" %% "munit" % "1.3.6" % Test,
+      "org.scalameta" %% "munit" % "1.3.7" % Test,
     ),
     mimaPreviousArtifacts := Set.empty,
   )
@@ -68,7 +68,7 @@ lazy val filesPlugin = project
   .settings(
     name := "sbt-scala-dotfiles-files",
     libraryDependencies ++= Seq(
-      "org.scalameta" %% "munit" % "1.3.6" % Test
+      "org.scalameta" %% "munit" % "1.3.7" % Test
     ),
     pluginSettings,
     mimaPreviousArtifacts := Set.empty,
@@ -82,7 +82,7 @@ lazy val hoconPlugin = project
   .settings(
     name := "sbt-scala-dotfiles-hocon",
     libraryDependencies ++= Seq(
-      "org.scalameta" %% "munit" % "1.3.6" % Test
+      "org.scalameta" %% "munit" % "1.3.7" % Test
     ),
     pluginSettings,
     mimaPreviousArtifacts := Set.empty,
@@ -96,7 +96,7 @@ lazy val scalafixPlugin = project
   .settings(
     name := "sbt-scala-dotfiles-scalafix",
     libraryDependencies ++= Seq(
-      "org.scalameta" %% "munit" % "1.3.6" % Test
+      "org.scalameta" %% "munit" % "1.3.7" % Test
     ),
     addSbtPlugin("ch.epfl.scala" % "sbt-scalafix" % "0.14.10"),
     pluginSettings,
@@ -110,7 +110,7 @@ lazy val scalafmtPlugin = project
   .settings(
     name := "sbt-scala-dotfiles-scalafmt",
     libraryDependencies ++= Seq(
-      "org.scalameta" %% "munit" % "1.3.6" % Test
+      "org.scalameta" %% "munit" % "1.3.7" % Test
     ),
     addSbtPlugin("org.scalameta" % "sbt-scalafmt" % "2.6.2"),
     pluginSettings,
